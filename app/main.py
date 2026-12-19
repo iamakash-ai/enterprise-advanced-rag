@@ -1,0 +1,35 @@
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from app.core.config import settings
+from app.api.routes.health import router as health_router
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    print("Starting Enterprise Advanced RAG Platform")
+
+    yield
+
+    print("Shutting down Enterprise Advanced RAG Platform")
+
+
+app = FastAPI(
+    title=settings.APP_NAME,
+    description="Production-grade Enterprise RAG Platform",
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+app.include_router(health_router, prefix="/api/v1")
+
+
+@app.get("/")
+async def root():
+    return {
+        "application": settings.APP_NAME,
+        "environment": settings.APP_ENV,
+        "status": "running"
+    }
