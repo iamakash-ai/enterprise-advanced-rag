@@ -1,15 +1,19 @@
 
-fastapi
-uvicorn[standard]
-pydantic>=2.0
-pydantic-settings
-python-dotenv
+# fastapi
+# uvicorn[standard]
+# pydantic>=2.0
+# pydantic-settings
+# python-dotenv
 
-sqlalchemy[asyncio]
-asyncpg
-redis
-qdrant-client
+# sqlalchemy[asyncio]
+# asyncpg
+# redis
+# qdrant-client
 
-httpx
-pytest
-pytest-asyncio
+# httpx
+# pytest
+# pytest-asyncio
+python-multipart
+aiofiles
+docling
+boto3

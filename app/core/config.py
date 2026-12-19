@@ -29,7 +29,8 @@ class Settings(BaseSettings):
 
     AWS_REGION: str = "ap-south-1"
     AWS_S3_BUCKET: str | None = None
-
+    STORAGE_PROVIDER: str = "local"
+    LOCAL_STORAGE_PATH: str = "storage/documents"
     model_config = SettingsConfigDict(
         env_file=PROJECT_ROOT / ".env",
         env_file_encoding="utf-8",
