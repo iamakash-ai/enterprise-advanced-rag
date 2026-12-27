@@ -87,7 +87,8 @@ async def save_document(upload: UploadFile) -> dict:
             object_key=object_key
         )
 
-        temp_path = None
+        # Do not set temp_path = None here.
+        # The finally block must delete the temporary file.
 
         return {
             "document_id": document_id,

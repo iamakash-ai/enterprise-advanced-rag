@@ -6,13 +6,31 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.tox/
+.nox/
+.hypothesis/
 .coverage
 htmlcov/
+test-results/
+junit.xml
 
 .env
 .env.*
 !.env.example
 
 build/
+tests/
 dist/
+/storage/documents/
+/storage/
 *.egg-info/
+
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.pyc
+
+storage/documents/
+storage/parsed/
