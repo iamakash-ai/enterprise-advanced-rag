@@ -1,6 +1,7 @@
 import logging
 
 from pathlib import Path
+from typing import BinaryIO
 
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
@@ -17,6 +18,27 @@ from app.schemas.parsed_document import (
 
 
 logger = logging.getLogger(__name__)
+MAX_PDF_PAGES = 500
+
+
+def _open_unencrypted_pdf(pdf_file: BinaryIO) -> PdfReader:
+    try:
+        reader = PdfReader(pdf_file, strict=False)
+    except PdfReadError as exc:
+        raise DocumentParsingError("Invalid or corrupted PDF document") from exc
+
+    if reader.is_encrypted:
+        raise EncryptedDocumentError("Encrypted PDFs are not supported")
+
+    if len(reader.pages) > MAX_PDF_PAGES:
+        raise DocumentParsingError("PDF exceeds the page limit")
+
+    return reader
+
+
+def validate_pdf(file_path: Path) -> None:
+    with file_path.open("rb") as pdf_file:
+        _open_unencrypted_pdf(pdf_file)
 
 
 class PDFParser(DocumentParser):
@@ -39,15 +61,7 @@ class PDFParser(DocumentParser):
         try:
             with file_path.open("rb") as pdf_file:
 
-                reader = PdfReader(
-                    pdf_file,
-                    strict=False,
-                )
-
-                if reader.is_encrypted:
-                    raise EncryptedDocumentError(
-                        "Encrypted PDFs are not supported"
-                    )
+                reader = _open_unencrypted_pdf(pdf_file)
 
                 blocks = []
                 content_parts = []

@@ -1,3 +1,5 @@
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 
@@ -6,6 +8,9 @@ class ParsedBlock(BaseModel):
     block_type: str
     text: str
     page_number: int | None = None
+    heading_level: int | None = None
+    section_path: list[str] = Field(default_factory=list)
+    metadata: dict[str, Any] = Field(default_factory=dict)
 
 
 class ParsedDocument(BaseModel):

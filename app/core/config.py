@@ -1,7 +1,9 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -37,6 +39,57 @@ class Settings(BaseSettings):
         case_sensitive=True,
         extra="ignore"
     )
+    # Document parsing configuration
+
+    PARSER_PROVIDER: Literal["docling", "native"] = "docling"
+
+    PARSER_FALLBACK_ENABLED: bool = True
+
+    PDF_PARSER: Literal[
+        "default", "docling", "pypdf"
+    ] = "default"
+
+    DOCX_PARSER: Literal[
+        "default", "docling", "python-docx"
+    ] = "default"
+
+    PPTX_PARSER: Literal[
+        "default", "docling", "python-pptx"
+    ] = "default"
+
+    XLSX_PARSER: Literal[
+        "default", "docling", "openpyxl"
+    ] = "default"
+
+    HTML_PARSER: Literal[
+        "default", "docling", "beautifulsoup"
+    ] = "default"
+
+    MD_PARSER: Literal[
+        "default", "docling", "text"
+    ] = "default"
+
+    TXT_PARSER: Literal["text"] = "text"
+
+    INGESTION_DATABASE_URL: str | None = None
+    INGESTION_DB_SCHEMA: str = "rag_ingestion"
+    INGESTION_AUTO_QUEUE: bool = True
+    INGESTION_REDIS_WAKE: bool = True
+    INGESTION_REDIS_KEY: str = "rag:ingestion:wake"
+    INGESTION_ARTIFACT_ROOT: str = "storage"
+    INGESTION_MAX_CHUNKS: int = Field(default=5000, ge=1, le=20000)
+    CHUNK_MAX_CHARS: int = Field(default=1800, ge=128, le=8000)
+    CHUNK_OVERLAP_CHARS: int = Field(default=150, ge=0)
+    OCR_PROVIDER: Literal["rapidocr", "disabled"] = "rapidocr"
+    OCR_MODEL_DIR: str = "~/.cache/docling/models/RapidOcr"
+    OCR_LANGUAGE: str = "en"
+    OCR_MAX_PAGES: int = Field(default=100, ge=1, le=300)
+
+    @model_validator(mode="after")
+    def validate_chunk_budget(self) -> "Settings":
+        if self.CHUNK_OVERLAP_CHARS >= self.CHUNK_MAX_CHARS // 2:
+            raise ValueError("CHUNK_OVERLAP_CHARS must be less than half of CHUNK_MAX_CHARS")
+        return self
 
 
 @lru_cache

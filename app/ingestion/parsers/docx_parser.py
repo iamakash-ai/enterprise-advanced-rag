@@ -3,6 +3,7 @@ import re
 
 from pathlib import Path
 from zipfile import BadZipFile
+from zlib import error as ZlibError
 
 from docx import Document
 from docx.opc.exceptions import PackageNotFoundError
@@ -150,6 +151,11 @@ class DOCXParser(DocumentParser):
         except (
             PackageNotFoundError,
             BadZipFile,
+            EOFError,
+            KeyError,
+            SyntaxError,
+            ValueError,
+            ZlibError,
         ) as exc:
 
             raise DocumentParsingError(

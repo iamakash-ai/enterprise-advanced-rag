@@ -1,8 +1,21 @@
 import asyncio
 import shutil
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from app.storage.object_storage.base import ObjectStorage
+
+
+def _copy_atomic(source: Path, destination: Path) -> None:
+    temporary = None
+    try:
+        with NamedTemporaryFile(dir=destination.parent, prefix=".object-", delete=False) as file:
+            temporary = Path(file.name)
+        shutil.copyfile(source, temporary)
+        temporary.replace(destination)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 class LocalObjectStorage(ObjectStorage):
@@ -33,7 +46,7 @@ class LocalObjectStorage(ObjectStorage):
         destination.parent.mkdir(parents=True, exist_ok=True)
 
         await asyncio.to_thread(
-            shutil.copyfile,
+            _copy_atomic,
             source_path,
             destination
         )

@@ -14,3 +14,4 @@ class DocumentUploadResponse(BaseModel):
     sha256: str
     status: str
     uploaded_at: datetime
+    duplicate: bool = False

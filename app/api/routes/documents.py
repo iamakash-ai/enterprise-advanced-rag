@@ -1,12 +1,14 @@
 
 from fastapi import APIRouter, File, UploadFile, status
 
+from app.api.upload_limit import BoundedUploadRoute
 from app.schemas.document import DocumentUploadResponse
 from app.services.document_service import save_document
 
 router = APIRouter(
     prefix="/documents",
-    tags=["Documents"]
+    tags=["Documents"],
+    route_class=BoundedUploadRoute
 )
 
 

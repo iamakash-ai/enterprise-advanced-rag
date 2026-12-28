@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from app.api.routes.documents import router as documents_router
 from app.core.config import settings
 from app.api.routes.health import router as health_router
+from app.api.routes.ingestion import router as ingestion_router
 from app.api.routes.parsing import router as parsing_router
 
 @asynccontextmanager
@@ -26,6 +27,7 @@ app = FastAPI(
 app.include_router(health_router, prefix="/api/v1")
 app.include_router(documents_router,prefix="/api/v1")
 app.include_router(parsing_router, prefix="/api/v1")
+app.include_router(ingestion_router, prefix="/api/v1")
 
 @app.get("/")
 async def root():

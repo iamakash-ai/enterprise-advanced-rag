@@ -1,157 +1,43 @@
 import asyncio
+import logging
 from pathlib import Path
 from uuid import UUID
 
-import aiofiles
+from sqlalchemy.exc import SQLAlchemyError
 
-# from app.ingestion.parsers.docling_parser import DoclingParser
-from app.ingestion.parsers.pdf_parser import PDFParser
-from app.ingestion.parsers.docx_parser import DOCXParser
-from app.ingestion.parsers.exceptions import (
-    ParserUnavailableError,
-)
-from app.ingestion.parsers.text_parser import TextParser
+from app.core.config import settings
+from app.ingestion.parsers.router import parse_file
 from app.schemas.parsed_document import ParsedDocument
+from app.storage.artifacts import write_text_atomic
+from app.storage.ingestion_catalog import get_catalog
 
-
-DOCUMENTS_DIR = Path("storage/documents")
+logger = logging.getLogger(__name__)
 PARSED_DIR = Path("storage/parsed")
 
-DOCLING_EXTENSIONS = {
-    ".pdf", ".docx", ".pptx",
-    ".xlsx", ".html", ".md",
-}
 
-TEXT_EXTENSIONS = {".txt"}
-
-_docling_parser = None
-
-
-def get_docling_parser():
-    global _docling_parser
-
-    if _docling_parser is None:
-        _docling_parser = DoclingParser()
-
-    return _docling_parser
-
-
-# def parse_file(
-#     file_path: Path,
-#     document_id: str,
-#     filename: str,
-# ) -> ParsedDocument:
-
-#     extension = file_path.suffix.lower()
-
-#     if extension in TEXT_EXTENSIONS:
-#         parser = TextParser()
-
-#     elif extension in DOCLING_EXTENSIONS:
-#         parser = get_docling_parser()
-
-#     else:
-#         raise ValueError(
-#             f"Unsupported parser format: {extension}"
-#         )
-
-#     return parser.parse(
-#         file_path=file_path,
-#         document_id=document_id,
-#         filename=filename,
-#     )
-
-def parse_file(
-    file_path: Path,
-    document_id: str,
-    filename: str,
-) -> ParsedDocument:
-
-    extension = file_path.suffix.lower()
-
-    if extension == ".pdf":
-
-        parser = PDFParser()
-
-    elif extension == ".txt":
-
-        parser = TextParser()
-
-    elif extension in {
-        ".docx",
-        ".pptx",
-        ".xlsx",
-        ".html",
-        ".md",
-    }:
-
-        raise ParserUnavailableError(
-            f"Parser for {extension} is not implemented yet"
-        )
-
-    else:
-
-        raise ValueError(
-            f"Unsupported parser format: {extension}"
-        )
-
-    return parser.parse(
-        file_path=file_path,
-        document_id=document_id,
-        filename=filename,
-    )
-
-async def parse_document(
-    document_id: UUID,
-) -> ParsedDocument:
-
-    DOCUMENTS_DIR.mkdir(parents=True, exist_ok=True)
-    PARSED_DIR.mkdir(parents=True, exist_ok=True)
-
-    # UUID validation prevents arbitrary file paths.
-    matches = [
-        path for path in DOCUMENTS_DIR.glob(f"{document_id}.*")
-        if path.is_file()
-    ]
-
+def resolve_document(document_id: str, object_key: str | None = None) -> Path:
+    base = Path(settings.LOCAL_STORAGE_PATH).resolve()
+    paths = [base / object_key] if object_key else list(base.glob(f"{document_id}.*"))
+    matches = [path.resolve() for path in paths if path.is_file() and path.resolve().is_relative_to(base)]
     if not matches:
-        raise FileNotFoundError(
-            f"Document {document_id} not found"
-        )
-
+        raise FileNotFoundError("Document not found")
     if len(matches) != 1:
-        raise ValueError(
-            "Multiple stored files found for document ID"
-        )
+        raise ValueError("Multiple stored files found for document ID")
+    return matches[0]
 
-    file_path = matches[0]
 
-    # Docling performs blocking CPU-intensive work.
-    # Run it outside the FastAPI event loop.
-    result = await asyncio.to_thread(
-        parse_file,
-        file_path,
-        str(document_id),
-        file_path.name,
-    )
-
-    output_path = PARSED_DIR / f"{document_id}.json"
-    temp_path = PARSED_DIR / f"{document_id}.json.tmp"
-
+async def parse_document(document_id: UUID) -> ParsedDocument:
+    identifier = str(document_id)
     try:
-        async with aiofiles.open(
-            temp_path,
-            "w",
-            encoding="utf-8",
-        ) as output:
-            await output.write(
-                result.model_dump_json(indent=2)
-            )
-
-        # Replace only after successful JSON writing.
-        temp_path.replace(output_path)
-
-    finally:
-        temp_path.unlink(missing_ok=True)
-
+        record = await get_catalog().document(identifier)
+    except (SQLAlchemyError, OSError):
+        logger.warning("Document metadata unavailable; trying the legacy local file lookup")
+        record = None
+    file_path = await asyncio.to_thread(
+        resolve_document, identifier, record["object_key"] if record else None
+    )
+    result = await asyncio.to_thread(
+        parse_file, file_path, identifier, record["filename"] if record else file_path.name
+    )
+    await asyncio.to_thread(write_text_atomic, PARSED_DIR / f"{document_id}.json", result.model_dump_json(indent=2))
     return result
